@@ -1,0 +1,62 @@
+name: CI Candidate C (Split Jobs + Artifacts)
+
+on:
+  workflow_dispatch:
+    inputs:
+      benchmark_run:
+        description: "Benchmark iteration (run-1..run-5)"
+        required: false
+        default: "run-1"
+        type: string
+
+concurrency:
+  group: ci-cand-c-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+  NODE_OPTIONS: "--max-old-space-size=2048"
+  JWT_SECRET: ci-test-secret-minimum-32-characters-long!!
+  JIRA_VAULT_SECRET: ci-jira-vault-secret-long-enough-for-tests-123
+
+jobs:
+  job1-install-and-unit:
+    name: Job 1 - Install + Lint + Type Check + Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/run-ci-stages
+        with:
+          mode: job1
+          metrics-dir: .ci-metrics
+          upload-bundle: ci-job1-bundle
+
+  job2-integration-tests:
+    name: Job 2 - Download Artifact + Integration Tests
+    needs: job1-install-and-unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/run-ci-stages
+        with:
+          mode: job2
+          metrics-dir: .ci-metrics
+          download-bundle: ci-job1-bundle
+          upload-bundle: ci-job2-bundle
+
+  job3-e2e-and-build:
+    name: Job 3 - Download Artifact + E2E + Production Build
+    needs: job2-integration-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/run-ci-stages
+        with:
+          mode: job3
+          metrics-dir: .ci-metrics
+          download-bundle: ci-job2-bundle
+          benchmark-run: ${{ inputs.benchmark_run }}
+          summary-title: "Candidate C — Split Jobs (Job 1 -> Job 2 -> Job 3 via Artifacts)"
