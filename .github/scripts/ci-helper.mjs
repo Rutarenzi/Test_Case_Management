@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-const fs = require("fs");
-const path = require("path");
-const { execSync, spawnSync } = require("child_process");
+import fs from "node:fs";
+import path from "node:path";
+import { execSync, spawnSync } from "node:child_process";
 
 const [, , cmd, dir = "/tmp/ci-metrics", ...rest] = process.argv;
 const read = (file, fallback = "-") =>
