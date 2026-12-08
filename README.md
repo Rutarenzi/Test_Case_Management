@@ -248,11 +248,14 @@ Default e2e employee credentials (override with `E2E_EMPLOYEE_EMAIL` / `E2E_EMPL
 
 ### CI
 
-On push or pull request to `main` / `master`, GitHub Actions (`.github/workflows/ci.yml`) runs:
+On push or pull request to `main` / `master`, GitHub Actions (`.github/workflows/ci.yml`) runs sequentially:
 
-1. **Backend** — `npm ci` + `npm run test:ci` in `backend/`
-2. **Frontend** — `npm ci` + `npm run build` + `npm run lint:ci` in `frontendnext/`
-3. **E2E** — Playwright (all specs, Chromium) via `npm run test:e2e:ci`
+1. **Frontend Lint & Type Check** — `npm run lint:ci` + `npx next typegen && npx tsc --noEmit` in `frontendnext/`
+2. **Backend Unit & Integration Tests** — `npm run test:unit` + `npm run test:integration` (in-memory `mongodb-memory-server`) in `backend/`
+3. **Playwright E2E** — `npm run test:e2e:ci` (Chromium) in `frontendnext/`
+4. **Frontend Production Build** — `npm run build` in `frontendnext/`
+
+See [CI_ARCHITECTURE.md](CI_ARCHITECTURE.md) for the three `workflow_dispatch` benchmark workflows (`Candidate A`, `Candidate B`, `Candidate C`), [test-selection-map.json](test-selection-map.json), and local development guidance.
 
 ## Frontend Overview
 
@@ -623,6 +626,34 @@ Set `NEXT_PUBLIC_API_BASE` build arg in `docker-compose.yml` when frontend must 
 - Internal review snapshot: [REVIEW-2026-06-08.md](REVIEW-2026-06-08.md) (partially outdated; README reflects current code).
 - Agent/dev conventions: `.ai/00-core-rules.md` and related rule files.
 
+## CI Architecture & Optimization
+
+Full benchmark methodology, candidate designs, validation templates, and promotion steps live in [CI_ARCHITECTURE.md](CI_ARCHITECTURE.md).
+
+### 1. Workflow Restructuring
+- **Default sequential pipeline** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): Runs `Lint -> Type Check -> Unit Tests -> Integration Tests -> Playwright E2E -> Production Build` so fast static checks fail first before heavier database and browser stages.
+- **Three independent `workflow_dispatch` candidates** for 5-run benchmarking under identical runner conditions:
+  - **Candidate A** ([`.github/workflows/ci-candidate-a-parallel-unit.yml`](.github/workflows/ci-candidate-a-parallel-unit.yml)): 4-worker parallel unit tests with sequential integration/E2E on a shared `npm ci` cache.
+  - **Candidate B** ([`.github/workflows/ci-candidate-b-selective.yml`](.github/workflows/ci-candidate-b-selective.yml)): Path-based selective execution mapping changed files to test layers via [test-selection-map.json](test-selection-map.json), skipping unaffected installs and stages.
+  - **Candidate C** ([`.github/workflows/ci-candidate-c-split-jobs.yml`](.github/workflows/ci-candidate-c-split-jobs.yml)): 3-job pipeline splitting `Install + Lint + Type Check + Unit` → `Integration` → `Playwright E2E + Build` using `.tar` artifacts (`upload-artifact@v7` / `download-artifact@v8`).
+
+### 2. Dependency Management Improvement
+- Dual-lockfile npm caching via `actions/setup-node@v6` (`backend/package-lock.json` and `frontendnext/package-lock.json`) with `npm ci --no-audit --no-fund`.
+- Chromium-only Playwright installation (`npx playwright install --with-deps chromium`) to stay within GitHub Actions' 14 GB disk budget.
+- Conditional dependency installation in Candidate B (skips frontend/backend `npm ci` when no layer for that package is affected) and `.tar` workspace artifact sharing in Candidate C to avoid repeating `npm ci` across jobs while preserving `.bin` permissions.
+
+### 3. Execution Optimization
+- Parallel unit execution (`node --test --test-concurrency=4 --test-skip-pattern=live test/*.test.js`) in Candidates A and B.
+- Selective layer skipping via [test-selection-map.json](test-selection-map.json) in Candidate B, with safe full-suite fallbacks on lockfile, workflow, or unmapped path edits.
+- Per-stage wall-clock timing, peak RSS memory (`/usr/bin/time -f "%M"`), disk checkpoints (`df -h /`), and Playwright JSON flake-rate telemetry published to `$GITHUB_STEP_SUMMARY`, plus explicit cleanup of `/tmp/mongo-mem-*` and `.next-e2e`.
+
+### 4. Local Development Guidance
+- **No local MongoDB required for tests:** `backend` integration tests and `frontendnext` E2E tests automatically start an embedded `mongodb-memory-server`.
+- **Fast pre-push check:**
+  - `cd frontendnext && npm run lint:ci && npx next typegen && npx tsc --noEmit`
+  - `cd backend && node --test --test-concurrency=4 --test-skip-pattern=live test/*.test.js`
+- **Full local verification:** `cd backend && npm run test:ci` followed by `cd frontendnext && npm run build && npm run test:e2e:ci`.
+
 
 Todo
 ------
@@ -648,6 +679,8 @@ then choose the best approach using measured evidence:
 
 what to do in video 
 ----------------------
+I will begin my Task soon,
+
 1.run test 5 times in clean runners capture per -stage
 -timing
 -peak memory 

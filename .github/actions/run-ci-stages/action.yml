@@ -1,0 +1,42 @@
+name: Run CI Stages
+description: Shared Node setup, bundle transfer, stage execution, and benchmark telemetry.
+inputs:
+  mode: { description: "Preset: all, selective, job1, job2, job3", default: "all" }
+  metrics-dir: { description: "Metrics directory", default: "/tmp/ci-metrics" }
+  unit-concurrency: { description: "Unit test worker count", default: "1" }
+  diff-ref: { description: "Git diff base ref", default: "HEAD~1" }
+  force-all: { description: "Force all layers", default: "false" }
+  download-bundle: { description: "Input artifact name", default: "" }
+  upload-bundle: { description: "Output artifact name", default: "" }
+  benchmark-run: { description: "Benchmark label", default: "run-1" }
+  summary-title: { description: "Summary heading (empty skips)", default: "" }
+runs:
+  using: "composite"
+  steps:
+    - if: inputs.download-bundle == ''
+      uses: actions/setup-node@v6
+      with:
+        node-version: "22"
+        cache: npm
+        cache-dependency-path: |
+          backend/package-lock.json
+          frontendnext/package-lock.json
+    - if: inputs.download-bundle != ''
+      uses: actions/setup-node@v6
+      with: { node-version: "22" }
+    - if: inputs.download-bundle != ''
+      uses: actions/download-artifact@v8
+      with: { name: "${{ inputs.download-bundle }}" }
+    - shell: bash
+      env:
+        UNIT_CONCURRENCY: "${{ inputs.unit-concurrency }}"
+        DIFF_REF: "${{ inputs.diff-ref }}"
+        FORCE_ALL: "${{ inputs.force-all }}"
+        DOWNLOAD_BUNDLE: "${{ inputs.download-bundle }}"
+        UPLOAD_BUNDLE: "${{ inputs.upload-bundle }}"
+        BENCHMARK_RUN: "${{ inputs.benchmark-run }}"
+        SUMMARY_TITLE: "${{ inputs.summary-title }}"
+      run: node .github/scripts/ci-helper.mjs pipeline "${{ inputs.metrics-dir }}" "${{ inputs.mode }}"
+    - if: inputs.upload-bundle != ''
+      uses: actions/upload-artifact@v7
+      with: { name: "${{ inputs.upload-bundle }}", path: "${{ inputs.upload-bundle }}.tar", retention-days: 1 }
