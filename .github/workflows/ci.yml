@@ -1,0 +1,225 @@
+# CI — runs sequentially:
+#   1. Lint -> 2. Type Check -> 3. Unit Tests (200, ~2m) -> 4. Integration Tests + DB Setup (50, ~4m)
+#   -> 5. Playwright E2E Tests (20, ~6m) -> 6. Build
+# Tuned for GitHub Actions standard runners (7 GB RAM / 14 GB disk) without repeating tests.
+
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+  NODE_OPTIONS: "--max-old-space-size=2048"
+  JWT_SECRET: ci-test-secret-minimum-32-characters-long!!
+  JIRA_VAULT_SECRET: ci-jira-vault-secret-long-enough-for-tests-123
+
+jobs:
+  sequential-pipeline:
+    name: Sequential Pipeline (Lint -> Type Check -> Unit -> Integration -> E2E -> Build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontendnext/package-lock.json
+
+      - name: Check runner disk and memory headroom
+        run: |
+          df -h /
+          free -m
+          mkdir -p /tmp/ci-metrics
+          echo "$(df -h / | awk 'NR==2 {print $3 " used / " $4 " free (" $5 ")"}')" > /tmp/ci-metrics/disk_start.txt
+
+      - name: Install frontend dependencies
+        working-directory: frontendnext
+        run: |
+          START=$(date +%s)
+          /usr/bin/time -f "%M" -o /tmp/ci-metrics/fe_install_mem.txt npm ci --no-audit --no-fund
+          echo $(( $(date +%s) - START )) > /tmp/ci-metrics/fe_install_dur.txt
+
+      - name: Stage 1 - Lint
+        working-directory: frontendnext
+        timeout-minutes: 3
+        run: |
+          START=$(date +%s)
+          /usr/bin/time -f "%M" -o /tmp/ci-metrics/s1_lint_mem.txt npm run lint:ci
+          echo $(( $(date +%s) - START )) > /tmp/ci-metrics/s1_lint_dur.txt
+
+      - name: Stage 2 - Type Check
+        working-directory: frontendnext
+        timeout-minutes: 3
+        env:
+          NEXT_PUBLIC_API_BASE: http://localhost:5000
+        run: |
+          START=$(date +%s)
+          /usr/bin/time -f "%M" -o /tmp/ci-metrics/s2_type_mem.txt bash -c "npx next typegen && npx tsc --noEmit"
+          echo $(( $(date +%s) - START )) > /tmp/ci-metrics/s2_type_dur.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          START=$(date +%s)
+          /usr/bin/time -f "%M" -o /tmp/ci-metrics/be_install_mem.txt npm ci --no-audit --no-fund
+          echo $(( $(date +%s) - START )) > /tmp/ci-metrics/be_install_dur.txt
+
+      - name: Stage 3 - Unit Tests (200 tests, ~2m)
+        working-directory: backend
+        timeout-minutes: 5
+        env:
+          NODE_ENV: test
+        run: |
+          START=$(date +%s)
+          /usr/bin/time -f "%M" -o /tmp/ci-metrics/s3_unit_mem.txt npm run test:unit
+          echo $(( $(date +%s) - START )) > /tmp/ci-metrics/s3_unit_dur.txt
+
+      - name: Stage 4 - Integration Tests with DB Setup (50 tests, ~4m)
+        working-directory: backend
+        timeout-minutes: 8
+        env:
+          NODE_ENV: test
+        run: |
+          START=$(date +%s)
+          /usr/bin/time -f "%M" -o /tmp/ci-metrics/s4_int_mem.txt npm run test:integration
+          echo $(( $(date +%s) - START )) > /tmp/ci-metrics/s4_int_dur.txt
+
+      - name: Reclaim integration temp disk space
+        run: |
+          echo "$(df -h / | awk 'NR==2 {print $3 " used / " $4 " free (" $5 ")"}')" > /tmp/ci-metrics/disk_peak_int.txt
+          rm -rf /tmp/mongo-mem-* backend/reports
+
+      - name: Install Playwright Chromium only (disk-bounded)
+        working-directory: frontendnext
+        run: |
+          START=$(date +%s)
+          /usr/bin/time -f "%M" -o /tmp/ci-metrics/pw_install_mem.txt npx playwright install --with-deps chromium
+          echo $(( $(date +%s) - START )) > /tmp/ci-metrics/pw_install_dur.txt
+
+      - name: Stage 5 - Playwright E2E Tests (20 tests, ~6m)
+        working-directory: frontendnext
+        timeout-minutes: 10
+        env:
+          AUTH_LOGIN_ATTEMPT_LIMIT_MAX_PER_EMAIL: "10000"
+          AUTH_LOGIN_ATTEMPT_LIMIT_MAX_PER_IP: "10000"
+        run: |
+          START=$(date +%s)
+          /usr/bin/time -f "%M" -o /tmp/ci-metrics/s5_e2e_mem.txt npm run test:e2e:ci
+          echo $(( $(date +%s) - START )) > /tmp/ci-metrics/s5_e2e_dur.txt
+
+      - name: Parse E2E flake stats before disk reclaim
+        if: always()
+        working-directory: frontendnext
+        run: |
+          echo "$(df -h / | awk 'NR==2 {print $3 " used / " $4 " free (" $5 ")"}')" > /tmp/ci-metrics/disk_peak_e2e.txt
+          node -e '
+            const fs = require("fs");
+            const paths = ["test-results/results.json", "playwright-report/results.json", "results.json"];
+            const reportPath = paths.find(p => fs.existsSync(p));
+            if (!reportPath) {
+              fs.writeFileSync("/tmp/ci-metrics/flake_summary.txt", "N/A (No Playwright JSON report found — enable JSON reporter to track per-test flakes)");
+              process.exit(0);
+            }
+            const data = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+            let passed = 0, flaky = 0, failed = 0;
+            const walk = (suites = []) => {
+              for (const s of suites) {
+                for (const spec of s.specs || []) {
+                  for (const t of spec.tests || []) {
+                    if (t.status === "expected") passed++;
+                    else if (t.status === "flaky") flaky++;
+                    else if (t.status === "unexpected") failed++;
+                  }
+                }
+                walk(s.suites);
+              }
+            };
+            walk(data.suites);
+            const total = passed + flaky + failed;
+            const rate = total > 0 ? ((flaky / total) * 100).toFixed(2) : "0.00";
+            fs.writeFileSync("/tmp/ci-metrics/flake_summary.txt", `${rate}% (${flaky} flaky / ${total} E2E tests; ${passed} passed, ${failed} failed)`);
+          '
+
+      - name: Reclaim E2E temp disk space before build
+        run: rm -rf /tmp/mongo-mem-* frontendnext/.next-e2e
+
+      - name: Stage 6 - Production Build
+        working-directory: frontendnext
+        timeout-minutes: 5
+        env:
+          NEXT_PUBLIC_API_BASE: http://localhost:5000
+        run: |
+          START=$(date +%s)
+          /usr/bin/time -f "%M" -o /tmp/ci-metrics/s6_build_mem.txt npm run build
+          echo $(( $(date +%s) - START )) > /tmp/ci-metrics/s6_build_dur.txt
+
+      - name: Cleanup temporary test artifacts & publish metrics
+        if: always()
+        run: |
+          echo "$(df -h / | awk 'NR==2 {print $3 " used / " $4 " free (" $5 ")"}')" > /tmp/ci-metrics/disk_before_cleanup.txt
+          rm -rf /tmp/mongo-mem-* frontendnext/.next-e2e frontendnext/test-results frontendnext/playwright-report
+          DISK_END=$(df -h / | awk 'NR==2 {print $3 " used / " $4 " free (" $5 ")"}')
+          df -h /
+
+          fmt_row() {
+            local label="$1"
+            local key="$2"
+            local dur=$(cat "/tmp/ci-metrics/${key}_dur.txt" 2>/dev/null || echo "-")
+            local kb=$(cat "/tmp/ci-metrics/${key}_mem.txt" 2>/dev/null || echo "0")
+            if [ "$dur" != "-" ]; then dur="${dur}s"; fi
+            if [ "$kb" != "0" ]; then
+              mb=$(awk "BEGIN {printf \"%.1f MB\", $kb/1024}")
+            else
+              mb="-"
+            fi
+            echo "| $label | $dur | $mb |" >> $GITHUB_STEP_SUMMARY
+          }
+
+          cat <<EOF >> $GITHUB_STEP_SUMMARY
+          ## 📊 CI Runner Performance & Flake Summary
+
+          ### ⏱️ Stage Timing & 🧠 Peak Memory (RSS)
+
+          | Stage | Duration | Peak Memory |
+          | :--- | :--- | :--- |
+          EOF
+
+          fmt_row "Frontend Install" "fe_install"
+          fmt_row "Stage 1 - Lint" "s1_lint"
+          fmt_row "Stage 2 - Type Check" "s2_type"
+          fmt_row "Backend Install" "be_install"
+          fmt_row "Stage 3 - Unit Tests" "s3_unit"
+          fmt_row "Stage 4 - Integration Tests" "s4_int"
+          fmt_row "Playwright Install" "pw_install"
+          fmt_row "Stage 5 - Playwright E2E" "s5_e2e"
+          fmt_row "Stage 6 - Production Build" "s6_build"
+
+          cat <<EOF >> $GITHUB_STEP_SUMMARY
+
+          ### 💾 Runner Disk Usage Checkpoints (14 GB Limit)
+          * **Initial Headroom:** $(cat /tmp/ci-metrics/disk_start.txt 2>/dev/null || echo "-")
+          * **Peak After Integration Tests:** $(cat /tmp/ci-metrics/disk_peak_int.txt 2>/dev/null || echo "-")
+          * **Peak After E2E Tests:** $(cat /tmp/ci-metrics/disk_peak_e2e.txt 2>/dev/null || echo "-")
+          * **Peak After Build (Pre-Cleanup):** $(cat /tmp/ci-metrics/disk_before_cleanup.txt 2>/dev/null || echo "-")
+          * **Final After Cleanup:** ${DISK_END}
+
+          ### 🎲 Flake Rate & Attempt Tracking
+          * **Job Run Attempt:** \`#${{ github.run_attempt }}\` $( [ "${{ github.run_attempt }}" -gt 1 ] && echo "(⚠️ Re-run detected)" || echo "(First attempt)" )
+          * **Playwright E2E Flake Rate:** $(cat /tmp/ci-metrics/flake_summary.txt 2>/dev/null || echo "Not reached")
+          EOF
+
+          rm -rf /tmp/ci-metrics
