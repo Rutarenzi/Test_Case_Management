@@ -6,10 +6,7 @@ import { execSync, spawnSync } from "node:child_process";
 const [, , cmd, dir = "/tmp/ci-metrics", ...rest] = process.argv;
 const read = (file, fallback = "-") =>
   fs.existsSync(path.join(dir, file)) ? fs.readFileSync(path.join(dir, file), "utf8").trim() : fallback;
-const write = (file, value) => {
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, file), String(value));
-};
+const write = (file, value) => fs.writeFileSync(path.join(dir, file), String(value));
 const disk = () => execSync("df -h / | awk 'NR==2 {print $3 \" used / \" $4 \" free (\" $5 \")\"}'", { encoding: "utf8" }).trim();
 const fmtDur = (s) => `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 
@@ -106,9 +103,7 @@ if (cmd === "init") {
     `need_frontend=${has("lint") || has("typecheck") || has("e2e") || has("build")}`,
     `need_backend=${has("unit") || has("integration") || has("e2e")}`,
   ].join("\n") + "\n";
-  if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, out);
-  }
+  fs.appendFileSync(process.env.GITHUB_OUTPUT, out);
   write("selection_reason.txt", reason);
   write("changed_files_count.txt", files.length);
   write("selected_layers.txt", ALL.filter(has).join(", ") || "none");
@@ -150,9 +145,7 @@ if (cmd === "init") {
     `* **Playwright flake rate:** ${read("flake_summary.txt", "Not reached")}`,
     "",
   ];
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
-  }
+  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
   fs.rmSync(dir, { recursive: true, force: true });
 } else {
   console.error(`Unknown ci-helper command: ${cmd}`);
