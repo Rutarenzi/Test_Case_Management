@@ -6,10 +6,7 @@ import { execSync, spawnSync } from "node:child_process";
 const [, , cmd, dir = "/tmp/ci-metrics", ...rest] = process.argv;
 const read = (file, fallback = "-") =>
   fs.existsSync(path.join(dir, file)) ? fs.readFileSync(path.join(dir, file), "utf8").trim() : fallback;
-const write = (file, value) => {
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, file), String(value));
-};
+const write = (file, value) => fs.writeFileSync(path.join(dir, file), String(value));
 const disk = () => execSync("df -h / | awk 'NR==2 {print $3 \" used / \" $4 \" free (\" $5 \")\"}'", { encoding: "utf8" }).trim();
 const fmtDur = (s) => `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 
@@ -24,18 +21,12 @@ if (cmd === "init") {
   const [key, cwd, ...commandParts] = rest;
   fs.mkdirSync(dir, { recursive: true });
   const memFile = path.resolve(dir, `${key}_mem.txt`);
-  const timeoutMin = Number(process.env.CI_STAGE_TIMEOUT_MIN || 0);
   const start = Date.now();
   const res = spawnSync("/usr/bin/time", ["-f", "%M", "-o", memFile, "bash", "-c", commandParts.join(" ")], {
     cwd: path.resolve(cwd),
     stdio: "inherit",
-    timeout: timeoutMin > 0 ? timeoutMin * 60_000 : undefined,
   });
   write(`${key}_dur.txt`, Math.round((Date.now() - start) / 1000));
-  if (res.error) {
-    console.error(`Stage ${key} failed to execute:`, res.error.message || res.error);
-    process.exit(res.error.code === "ETIMEDOUT" ? 124 : 1);
-  }
   process.exit(res.status ?? 1);
 } else if (cmd === "flake") {
   const feDir = rest[0] || "frontendnext";
@@ -68,27 +59,18 @@ if (cmd === "init") {
   const rate = total > 0 ? ((flaky / total) * 100).toFixed(2) : "0.00";
   write("flake_summary.txt", `${rate}% (${flaky} flaky / ${total} test executions)`);
   write("test_counts.txt", `${passed} passed · ${failed} failed · ${skipped} skipped · ${flaky} flaky`);
-} else if (cmd === "select" || cmd === "plan") {
-  const mode = rest[0] || "selective";
+} else if (cmd === "select") {
   const ALL = ["lint", "typecheck", "unit", "integration", "e2e", "build"];
+  const map = JSON.parse(fs.readFileSync("test-selection-map.json", "utf8"));
+  const toRe = (g) => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*\//g, "(?:.+/)?").replace(/\*\*/g, ".*").replace(/\*/g, "[^/]*")}$`);
+  const any = (f, list = []) => list.some((p) => toRe(p).test(f));
   const selected = new Set();
   let files = [], reason = "";
 
-  if (mode === "all") {
-    ALL.forEach((l) => selected.add(l));
-  } else if (mode === "job1") {
-    ["lint", "typecheck", "unit"].forEach((l) => selected.add(l));
-  } else if (mode === "job2") {
-    selected.add("integration");
-  } else if (mode === "job3") {
-    ["e2e", "build"].forEach((l) => selected.add(l));
-  } else if (process.env.FORCE_ALL === "true") {
+  if (process.env.FORCE_ALL === "true") {
     ALL.forEach((l) => selected.add(l));
     reason = "force_all=true";
   } else {
-    const map = JSON.parse(fs.readFileSync("test-selection-map.json", "utf8"));
-    const toRe = (g) => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*\//g, "(?:.+/)?").replace(/\*\*/g, ".*").replace(/\*/g, "[^/]*")}$`);
-    const any = (f, list = []) => list.some((p) => toRe(p).test(f));
     const ref = (process.env.DIFF_REF || "HEAD~1").trim();
     try {
       const out = execSync(`git diff --name-only ${ref}...HEAD`, { encoding: "utf8" }).trim();
@@ -116,16 +98,16 @@ if (cmd === "init") {
   }
 
   const has = (l) => selected.has(l);
-  const needFe = mode === "all" || mode === "job1" || (mode === "selective" && (has("lint") || has("typecheck") || has("e2e") || has("build")));
-  const needBe = mode === "all" || mode === "job1" || (mode === "selective" && (has("unit") || has("integration") || has("e2e")));
-  const out = [...ALL.map((l) => `run_${l}=${has(l)}`), `need_frontend=${needFe}`, `need_backend=${needBe}`].join("\n") + "\n";
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, out);
-  if (reason) {
-    write("selection_reason.txt", reason);
-    write("changed_files_count.txt", files.length);
-    write("selected_layers.txt", ALL.filter(has).join(", ") || "none");
-    console.log("Selection:", reason, "| Layers:", read("selected_layers.txt"));
-  }
+  const out = [
+    ...ALL.map((l) => `run_${l}=${has(l)}`),
+    `need_frontend=${has("lint") || has("typecheck") || has("e2e") || has("build")}`,
+    `need_backend=${has("unit") || has("integration") || has("e2e")}`,
+  ].join("\n") + "\n";
+  fs.appendFileSync(process.env.GITHUB_OUTPUT, out);
+  write("selection_reason.txt", reason);
+  write("changed_files_count.txt", files.length);
+  write("selected_layers.txt", ALL.filter(has).join(", ") || "none");
+  console.log("Selection:", reason, "| Layers:", read("selected_layers.txt"));
 } else if (cmd === "summary") {
   const [title, stagesArg = ""] = rest;
   write("disk_before_cleanup.txt", disk());
@@ -134,16 +116,6 @@ if (cmd === "init") {
   const now = Math.floor(Date.now() / 1000);
   const jobSec = now - Number(read("job_start.txt", now));
   let stageSec = 0, slowName = "-", slowSec = 0;
-
-  const selReason = read("selection_reason.txt", "");
-  const selLayers = new Set(read("selected_layers.txt", "").split(",").map((s) => s.trim()).filter(Boolean));
-  const stageLayer = { s1_lint: "lint", s2_type: "typecheck", s3_unit: "unit", s4_int: "integration", pw_install: "e2e", s5_e2e: "e2e", s6_build: "build" };
-  const isSkipped = (key) => {
-    if (!selReason) return false;
-    if (key === "fe_install") return !["lint", "typecheck", "e2e", "build"].some((l) => selLayers.has(l));
-    if (key === "be_install") return !["unit", "integration", "e2e"].some((l) => selLayers.has(l));
-    return stageLayer[key] ? !selLayers.has(stageLayer[key]) : false;
-  };
 
   const rows = stagesArg.split(",").filter(Boolean).map((item) => {
     const [key, label] = item.split(":");
@@ -154,11 +126,12 @@ if (cmd === "init") {
       stageSec += d;
       if (d > slowSec) { slowSec = d; slowName = label; }
     }
-    const dur = rawDur ? `${rawDur}s` : (isSkipped(key) ? "SKIPPED" : "-");
+    const dur = rawDur ? `${rawDur}s` : (read("selection_reason.txt", "") ? "SKIPPED" : "-");
     const mem = kb > 0 ? `${(kb / 1024).toFixed(1)} MB` : "-";
     return `| ${label} | ${dur} | ${mem} |`;
   });
 
+  const selReason = read("selection_reason.txt", "");
   const lines = [
     `## ${title}`,
     `* **Benchmark Run:** \`${process.env.BENCHMARK_RUN || "run-1"}\` | **Run Attempt:** \`#${process.env.GITHUB_RUN_ATTEMPT || "1"}\``,
@@ -172,9 +145,7 @@ if (cmd === "init") {
     `* **Playwright flake rate:** ${read("flake_summary.txt", "Not reached")}`,
     "",
   ];
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
-  }
+  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
   fs.rmSync(dir, { recursive: true, force: true });
 } else {
   console.error(`Unknown ci-helper command: ${cmd}`);
