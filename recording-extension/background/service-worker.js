@@ -4,17 +4,17 @@ import {
   isLiveSessionStatus,
   MAX_LOCAL_EVENT_LOG,
   normalizeRecordingConfig,
-} from '../lib/extensionConfig.js';
-import { MESSAGE } from '../lib/messages.js';
-import { VISUAL_CAPTURE_RAW_TYPES } from '../lib/recordedEventConstants.js';
-import { EVENT_FLUSH_DEBOUNCE_MS } from '../lib/tcmApiConstants.js';
+} from '../lib/extensionConfig.mjs';
+import { MESSAGE } from '../lib/messages.mjs';
+import { VISUAL_CAPTURE_RAW_TYPES } from '../lib/recordedEventConstants.mjs';
+import { EVENT_FLUSH_DEBOUNCE_MS } from '../lib/tcmApiConstants.mjs';
 import {
   appendRecordingEvents,
   pauseRecordingSession,
   resumeRecordingSession,
   startRecordingSession,
   stopRecordingSession,
-} from '../lib/tcmRecordingApi.js';
+} from '../lib/tcmRecordingApi.mjs';
 
 const LOCAL_EVENTS_KEY = 'tcmRecordingLocalEvents';
 const CONFIG_KEY = 'tcmRecordingConfig';

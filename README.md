@@ -28,7 +28,7 @@ Test Case Management System is a full-stack test management app with:
 - **Security**: JWT in httpOnly cookies + CSRF + `helmet`; JWT fail-fast, **8h** TTL, session revocation via `tokenVersion`; production error sanitization.
 - **Automation**: Playwright runner, dry-run, orphan run recovery, artifact retention, SSRF guardrails, demo case seeds.
 - **CI**: GitHub Actions — backend tests, frontend build/lint, Playwright e2e on push/PR to `main`/`master`.
-- **Tests**: **163** backend tests (`npm run test:ci`; skips live Jira probes) + **9** Playwright e2e specs.
+- **Tests**: separate root-level unit, integration, and Playwright E2E suites.
 
 ## Repository Layout
 
@@ -103,8 +103,7 @@ Jira logging is proxied through the backend. It signs in with the credentials ab
 Then start the backend:
 
 ```bash
-cd backend
-npm install
+npm ci
 npm start
 ```
 
@@ -123,8 +122,7 @@ NEXT_PUBLIC_API_BASE=http://localhost:5000
 Start the frontend:
 
 ```bash
-cd frontendnext
-npm install
+npm ci
 npm run dev
 ```
 
@@ -192,18 +190,18 @@ Environment variables (names reflect behaviour):
 
 Implementation: `backend/src/config/authRateLimitConfig.js`, `backend/src/services/authRateLimitService.js`, `backend/src/middlewares/authRateLimitMiddleware.js`.
 
-### Running backend tests
+### Running tests
 
 ```bash
-cd backend
-npm test              # unit + integration tests (includes optional live Jira probes)
-npm run test:ci       # CI suite; skips live probes; runs serially
-npm run test:integration  # integration tests only (in-memory MongoDB + supertest)
+npm ci
+npm run test:unit
+npm run test:integration
+npm run test:e2e
 ```
 
-This runs `node --test`. Unit tests live under `backend/test/*.test.js`; integration tests under `backend/test/integration/*.integration.test.js` (Express + MongoDB Memory Server + cookie/CSRF flow).
+The repository root exposes `npm run test:unit`, `npm run test:integration`, and `npm run test:e2e`. Unit tests live under `tests/unit/`, integration tests under `tests/integration/` (Express + MongoDB Memory Server + cookie/CSRF flow), and Playwright specs under `tests/e2e/`.
 
-**Current suite (2026-06-29): 163 tests / 35 files** (`npm run test:ci` skips live Jira probes).
+Unit runs skip the live Jira probes; integration and E2E runs start the required MongoDB Memory Server automatically.
 
 Unit tests cover: Zod validators, cookie auth, CSRF, JWT revocation, auth rate limits, automation URL policy, Playwright step helpers (goto/wait, assertText, locator strictness, retry), Excel import parsing, Jira token/vault helpers, artifact keys/storage, run name timestamps (`Asia/Ho_Chi_Minh`).
 
@@ -215,16 +213,15 @@ E2e seed (`backend/scripts/seedE2eExecution.js`) creates employee + manual plan 
 
 ### E2E smoke tests (Playwright)
 
-From `frontendnext/`:
+From the repository root:
 
 ```bash
-npm run test:e2e      # local: reuses running servers when not in CI
-npm run test:e2e:ci   # CI mode: starts backend e2e server + Next dev automatically
+npm run test:e2e      # starts backend e2e server + Next dev automatically
 ```
 
-Playwright config (`playwright.config.ts`) boots `backend/scripts/e2eServer.js` (in-memory MongoDB + seeded admin) and `npm run dev` with matching CORS/API base URLs.
+Playwright config (`frontendnext/playwright.config.ts`) boots `backend/scripts/e2eServer.js` (in-memory MongoDB + seeded admin) and the Next dev server with matching CORS/API base URLs.
 
-Specs in `frontendnext/e2e/` (9 files):
+Specs in `tests/e2e/`:
 
 - `auth.spec.ts` — admin login → dashboard
 - `auth-extended.spec.ts` — register + logout flows
@@ -232,6 +229,8 @@ Specs in `frontendnext/e2e/` (9 files):
 - `admin-crud.spec.ts` — create project, version, group
 - `admin-dashboard.spec.ts` — dashboard + execution history navigation
 - `admin-execution.spec.ts` — admin start manual run
+- `admin-jira-bug-log.spec.ts` — Jira bug log workflows
+- `admin-recording-review.spec.ts` — review recorded sessions
 - `admin-test-case-import.spec.ts` — download template + import Excel
 - `employee-execution.spec.ts` — employee manual run → mark pass
 - `employee-flows.spec.ts` — employee navigation smoke
@@ -250,12 +249,12 @@ Default e2e employee credentials (override with `E2E_EMPLOYEE_EMAIL` / `E2E_EMPL
 
 On push or pull request to `main` / `master`, GitHub Actions (`.github/workflows/ci.yml`) runs sequentially:
 
-1. **Frontend Lint & Type Check** — `npm run lint:ci` + `npx next typegen && npx tsc --noEmit` in `frontendnext/`
-2. **Backend Unit & Integration Tests** — `npm run test:unit` + `npm run test:integration` (in-memory `mongodb-memory-server`) in `backend/`
-3. **Playwright E2E** — `npm run test:e2e:ci` (Chromium) in `frontendnext/`
-4. **Frontend Production Build** — `npm run build` in `frontendnext/`
+1. **Frontend Lint & Type Check** — `npm run lint:ci` + `npm run frontend:typecheck` in `frontendnext/`
+2. **Unit & Integration Tests** — root `npm run test:unit` + `npm run test:integration` (in-memory `mongodb-memory-server`), reading from `tests/unit/` and `tests/integration/`
+3. **Playwright E2E** — root `npm run test:e2e` (Chromium), reading from `tests/e2e/`
+4. **Frontend Production Build** — `npm run build`
 
-See [CI_ARCHITECTURE.md](CI_ARCHITECTURE.md) for the three `workflow_dispatch` benchmark workflows (`Candidate A`, `Candidate B`, `Candidate C`), [test-selection-map.json](test-selection-map.json), and local development guidance.
+See [CI_ARCHITECTURE.md](CI_ARCHITECTURE.md) for the three `workflow_dispatch` benchmark workflows (`Candidate A`, `Candidate B`, `Candidate C`), [the Candidate B selection map](.github/test-selection-map.json), and local development guidance. Record raw benchmark runs in [docs/ci-measurements.md](docs/ci-measurements.md).
 
 ## Frontend Overview
 
@@ -357,7 +356,6 @@ Place files for automation `upload` steps inside `backend/uploads/test-files/`.
 Demo automation cases (stable public sites):
 
 ```bash
-cd backend
 npm run automation:seed-demos
 npm run automation:stability-probe -- --caseKeys DEMO-EX01,DEMO-TODO --runs 3
 ```
@@ -567,13 +565,12 @@ Security middleware enabled on the API:
 ### Backend
 
 ```bash
-cd backend
-npm install
+npm ci
 npm start
-npm test              # unit + integration tests
-npm run test:ci       # skips live Jira probe tests (same as CI)
+npm test
+npm run test:ci
 npm run test:integration
-npm run e2e:server    # API + in-memory Mongo for Playwright
+npm run e2e:server
 npm run automation:seed-demos
 npm run automation:stability-probe
 ```
@@ -581,11 +578,9 @@ npm run automation:stability-probe
 ### Frontend
 
 ```bash
-cd frontendnext
-npm install
+npm ci
 npm run dev
-npm run test:e2e      # Playwright smoke (starts backend e2e server + Next dev in CI)
-npm run test:e2e:ci
+npm run test:e2e
 ```
 
 ### Docker
@@ -633,26 +628,27 @@ Full benchmark methodology, candidate designs, validation templates, and promoti
 ### 1. Workflow Restructuring
 - **Default sequential pipeline** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): Runs `Lint -> Type Check -> Unit Tests -> Integration Tests -> Playwright E2E -> Production Build` so fast static checks fail first before heavier database and browser stages.
 - **Three independent `workflow_dispatch` candidates** for 5-run benchmarking under identical runner conditions:
-  - **Candidate A** ([`.github/workflows/ci-candidate-a-parallel-unit.yml`](.github/workflows/ci-candidate-a-parallel-unit.yml)): 4-worker parallel unit tests with sequential integration/E2E on a shared `npm ci` cache.
-  - **Candidate B** ([`.github/workflows/ci-candidate-b-selective.yml`](.github/workflows/ci-candidate-b-selective.yml)): Path-based selective execution mapping changed files to test layers via [test-selection-map.json](test-selection-map.json), skipping unaffected installs and stages.
-  - **Candidate C** ([`.github/workflows/ci-candidate-c-split-jobs.yml`](.github/workflows/ci-candidate-c-split-jobs.yml)): 3-job pipeline splitting `Install + Lint + Type Check + Unit` → `Integration` → `Playwright E2E + Build` using `.tar` artifacts (`upload-artifact@v7` / `download-artifact@v8`).
+  - **Candidate A** ([`.github/workflows/ci-candidate-a.yml`](.github/workflows/ci-candidate-a.yml)): 4-worker parallel unit tests with sequential integration/E2E on a shared `npm ci` cache.
+  - **Candidate B** ([`.github/workflows/ci-candidate-b.yml`](.github/workflows/ci-candidate-b.yml)): Path-based selective execution using [`.github/scripts/map-changes-to-tests.js`](.github/scripts/map-changes-to-tests.js) and [`.github/test-selection-map.json`](.github/test-selection-map.json), skipping unaffected installs and stages.
+  - **Candidate C** ([`.github/workflows/ci-candidate-c.yml`](.github/workflows/ci-candidate-c.yml)): Three sequential jobs (`Install + Lint + Type Check + Unit` → `Integration` → `Playwright E2E + Build`); each job installs its own dependencies.
 
 ### 2. Dependency Management Improvement
-- Dual-lockfile npm caching via `actions/setup-node@v6` (`backend/package-lock.json` and `frontendnext/package-lock.json`) with `npm ci --no-audit --no-fund`.
+- Root-lockfile npm caching via `actions/setup-node@v6` (`package-lock.json`) with `npm ci --no-audit --no-fund`.
 - Chromium-only Playwright installation (`npx playwright install --with-deps chromium`) to stay within GitHub Actions' 14 GB disk budget.
-- Conditional dependency installation in Candidate B (skips frontend/backend `npm ci` when no layer for that package is affected) and `.tar` workspace artifact sharing in Candidate C to avoid repeating `npm ci` across jobs while preserving `.bin` permissions.
+- Conditional dependency installation in Candidate B (skips frontend/backend `npm ci` when no layer for that package is affected); Candidate C measures isolated jobs with per-job npm caching.
 
 ### 3. Execution Optimization
-- Parallel unit execution (`node --test --test-concurrency=4 --test-skip-pattern=live test/*.test.js`) in Candidates A and B.
-- Selective layer skipping via [test-selection-map.json](test-selection-map.json) in Candidate B, with safe full-suite fallbacks on lockfile, workflow, or unmapped path edits.
-- Per-stage wall-clock timing, peak RSS memory (`/usr/bin/time -f "%M"`), disk checkpoints (`df -h /`), and Playwright JSON flake-rate telemetry published to `$GITHUB_STEP_SUMMARY`, plus explicit cleanup of `/tmp/mongo-mem-*` and `.next-e2e`.
+- Parallel unit execution (`node --test --test-concurrency=4 --test-skip-pattern=live ../tests/unit/*.test.js`) in Candidates A and B.
+- Selective layer skipping via [`.github/test-selection-map.json`](.github/test-selection-map.json) in Candidate B, with safe full-suite fallbacks on lockfile, workflow, or unmapped path edits.
+- CI uses `.github/scripts/sample-resources.sh`, `.github/scripts/report-peaks.sh`, and `.github/scripts/run-metrics.sh` for runner-resource and run-timing reports. The manually dispatched [`prime-cache.yml`](.github/workflows/prime-cache.yml) is not part of benchmark measurements.
 
 ### 4. Local Development Guidance
-- **No local MongoDB required for tests:** `backend` integration tests and `frontendnext` E2E tests automatically start an embedded `mongodb-memory-server`.
+- **No local MongoDB required for tests:** `tests/integration/` and `tests/e2e/` automatically start an embedded `mongodb-memory-server`.
 - **Fast pre-push check:**
-  - `cd frontendnext && npm run lint:ci && npx next typegen && npx tsc --noEmit`
-  - `cd backend && node --test --test-concurrency=4 --test-skip-pattern=live test/*.test.js`
-- **Full local verification:** `cd backend && npm run test:ci` followed by `cd frontendnext && npm run build && npm run test:e2e:ci`.
+  - `npm run lint:ci`
+  - `cd frontendnext && npx next typegen && npx tsc --noEmit`
+  - `npm run test:unit`
+- **Full local verification:** `npm run test:unit && npm run test:integration && npm run test:e2e`, then `npm run build`.
 
 
 Todo
@@ -679,6 +675,8 @@ then choose the best approach using measured evidence:
 
 what to do in video 
 ----------------------
+I will begin my Task soon,
+
 1.run test 5 times in clean runners capture per -stage
 -timing
 -peak memory 
@@ -701,12 +699,13 @@ file
 -package.json with the 150 dependancy
 -package-lock.json
 -.github/workflows/ci.yml
--test/unit
--test/integration
--test/e2e
+-tests/unit
+-tests/integration
+-tests/e2e
 -readme
 
 out put:
 - CI_ARCHITECTURE.md — documentation: baseline measurements, candidate designs, validation results, selection rationale, local development guidance
 
-- test-selection-map.json — (if Candidate B wins) dependency graph mapping changed paths to test layers
+- .github/test-selection-map.json — Candidate B dependency graph mapping changed paths to test layers
+- docs/ci-measurements.md — scratch tables for raw benchmark results
