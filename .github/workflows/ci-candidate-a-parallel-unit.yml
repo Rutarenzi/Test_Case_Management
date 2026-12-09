@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       benchmark_run:
-        description: "Benchmark iteration (run-1..run-5)"
+        description: "Benchmark iteration label (e.g. run-1 .. run-5)"
         required: false
         default: "run-1"
         type: string
@@ -18,6 +18,7 @@ env:
   NODE_OPTIONS: "--max-old-space-size=2048"
   JWT_SECRET: ci-test-secret-minimum-32-characters-long!!
   JIRA_VAULT_SECRET: ci-jira-vault-secret-long-enough-for-tests-123
+  BENCHMARK_RUN: ${{ inputs.benchmark_run }}
 
 jobs:
   candidate-a:
