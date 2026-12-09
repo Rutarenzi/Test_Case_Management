@@ -6,9 +6,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-COPY . .
-RUN mkdir -p uploads
+COPY backend/ ./backend/
+RUN mkdir -p backend/uploads
 
 EXPOSE 5000
 
-CMD ["node", "index.js"]
+CMD ["node", "backend/index.js"]

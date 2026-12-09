@@ -3,7 +3,7 @@ const request = require('supertest');
 const User = require('../src/models/User');
 const TestPlan = require('../src/models/TestPlan');
 const { CSRF_COOKIE, CSRF_HEADER } = require('../src/utils/authCookies');
-const { entityId } = require('../test/helpers/executionFixtures');
+const { entityId } = require('../../tests/helpers/executionFixtures');
 
 function parseSetCookieHeaders(setCookieHeaders = []) {
   const cookies = {};
