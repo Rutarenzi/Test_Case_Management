@@ -7,7 +7,7 @@ const backendBase = `http://localhost:${backendPort}`;
 const useProductionBuild = process.env.E2E_USE_PRODUCTION_BUILD === "1";
 
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: "../tests/e2e",
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -47,7 +47,7 @@ export default defineConfig({
     {
       command: useProductionBuild
         ? `npx next start -p ${frontendPort}`
-        : `NEXT_DIST_DIR=.next-e2e next dev -p ${frontendPort}`,
+        : `npx next dev -p ${frontendPort}`,
       url: frontendBase,
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,

@@ -309,7 +309,7 @@ Memory storage with no limit + admin-only route is still a footgun. A 200 MB Exc
 
 ### 4.8 Mongoose 9 + Express 5 are bleeding-edge
 
-`backend/package.json` pins `express ^5.2.1` and `mongoose ^9.6.2`. Express 5 changed async error handling (which is fine because of `asyncHandler`) but be aware some middleware in the wild still assumes v4 semantics. Pin exact versions for production and add a lockfile-aware CI.
+The root `package.json` pins `express ^5.2.1` and `mongoose ^9.6.2`. Express 5 changed async error handling (which is fine because of `asyncHandler`) but be aware some middleware in the wild still assumes v4 semantics. Pin exact versions for production and keep the root lockfile-aware CI.
 
 ### 4.9 `deleteProject` hard-deletes; `deleteTestPlan` soft-deletes
 

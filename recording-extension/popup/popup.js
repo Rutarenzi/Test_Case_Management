@@ -1,6 +1,6 @@
-import { getDefaultRecordingConfig, normalizeRecordingConfig, sessionIdLabel } from '../lib/extensionConfig.js';
-import { MESSAGE } from '../lib/messages.js';
-import { listProjectTestCases } from '../lib/tcmRecordingApi.js';
+import { getDefaultRecordingConfig, normalizeRecordingConfig, sessionIdLabel } from '../lib/extensionConfig.mjs';
+import { MESSAGE } from '../lib/messages.mjs';
+import { listProjectTestCases } from '../lib/tcmRecordingApi.mjs';
 
 const configForm = document.getElementById('configForm');
 const apiBaseUrlInput = document.getElementById('apiBaseUrl');
