@@ -2,8 +2,8 @@ services:
   backend:
     image: tcm-backend:latest
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: tcm-backend
     restart: unless-stopped
     ports:
@@ -21,8 +21,8 @@ services:
   frontend:
     image: tcm-frontend:latest
     build:
-      context: ./frontendnext
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontendnext/Dockerfile
       args:
         NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-http://192.168.111.41:5000}
     container_name: tcm-frontend

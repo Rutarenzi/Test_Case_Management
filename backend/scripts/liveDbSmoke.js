@@ -12,7 +12,7 @@ const bcrypt = require('bcryptjs');
 const { CSRF_COOKIE, CSRF_HEADER } = require('../src/utils/authCookies');
 const { connectDatabase } = require('../src/config/db');
 const { seedAdminIfNeeded } = require('../src/seedAdmin');
-const { entityId, resultId } = require('../test/helpers/executionFixtures');
+const { entityId, resultId } = require('../../tests/helpers/executionFixtures');
 
 const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || '').trim();

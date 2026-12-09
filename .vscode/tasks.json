@@ -1,0 +1,377 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Inspect repository state",
+			"type": "shell",
+			"command": "git status --short",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check Node availability",
+			"type": "shell",
+			"command": "node --version",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check working tree",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\cmd\\git.exe' status --short",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Review existing changes",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\cmd\\git.exe' --no-pager diff -- .github/workflows/ci.yml CI_ARCHITECTURE.md README.md; & 'C:\\Program Files\\Git\\cmd\\git.exe' --no-pager diff --cached -- .github/workflows/ci.yml CI_ARCHITECTURE.md README.md",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Reorganize test suites",
+			"type": "shell",
+			"command": "node scripts/reorganize-tests.cjs",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run root unit tests",
+			"type": "shell",
+			"command": "npm run test:unit",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify unit test script",
+			"type": "shell",
+			"command": "npm run test:unit *> $env:TEMP\\tcm-unit-tests.log; $testExit=$LASTEXITCODE; Get-Content $env:TEMP\\tcm-unit-tests.log -Tail 35; Remove-Item $env:TEMP\\tcm-unit-tests.log; exit $testExit",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify integration test script",
+			"type": "shell",
+			"command": "npm run test:integration *> $env:TEMP\\tcm-integration-tests.log; $testExit=$LASTEXITCODE; Get-Content $env:TEMP\\tcm-integration-tests.log -Tail 45; Remove-Item $env:TEMP\\tcm-integration-tests.log; exit $testExit",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify E2E discovery",
+			"type": "shell",
+			"command": "Push-Location frontendnext; node --require ../tests/helpers/module-paths.cjs ./node_modules/playwright/cli.js test --list; $testExit=$LASTEXITCODE; Pop-Location; exit $testExit",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install frontend dependencies",
+			"type": "shell",
+			"command": "npm ci --prefix frontendnext --no-audit --no-fund",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check Playwright browser",
+			"type": "shell",
+			"command": "Push-Location frontendnext; node -e \"const fs=require('node:fs');const p=require('playwright').chromium.executablePath();console.log(fs.existsSync(p)?'Chromium available: '+p:'Chromium missing: '+p)\"; Pop-Location",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "List installed browsers",
+			"type": "shell",
+			"command": "Push-Location frontendnext; npx playwright install --list; Pop-Location",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check active Node tests",
+			"type": "shell",
+			"command": "Get-Process node -ErrorAction SilentlyContinue | Select-Object Id,CPU,StartTime,Path",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Inspect active test processes",
+			"type": "shell",
+			"command": "Get-CimInstance Win32_Process -Filter \"name='node.exe'\" | Select-Object ProcessId,CommandLine",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run integration suite",
+			"type": "shell",
+			"command": "npm run test:integration",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run root E2E suite",
+			"type": "shell",
+			"command": "npm run test:e2e",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Inspect running test commands",
+			"type": "shell",
+			"command": "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' } | Select-Object ProcessId,CommandLine",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Validate frontend lint",
+			"type": "shell",
+			"command": "Push-Location frontendnext; npm run lint:ci; $testExit=$LASTEXITCODE; Pop-Location; exit $testExit",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check E2E progress",
+			"type": "shell",
+			"command": "Get-Process node -ErrorAction SilentlyContinue | Select-Object Id,CPU,StartTime",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check E2E server readiness",
+			"type": "shell",
+			"command": "Test-NetConnection -ComputerName localhost -Port 3000 -InformationLevel Quiet; Test-NetConnection -ComputerName localhost -Port 5000 -InformationLevel Quiet",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Inspect E2E process commands",
+			"type": "shell",
+			"command": "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' } | Select-Object ProcessId,CommandLine",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Read E2E command lines",
+			"type": "shell",
+			"command": "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -in @(20788,21116,22788,26036,26324) } | ForEach-Object { \"PID=$($_.ProcessId) CMD=$($_.CommandLine)\" }",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Read current node commands",
+			"type": "shell",
+			"command": "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' } | Format-List ProcessId,CommandLine",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check API health response",
+			"type": "shell",
+			"command": "(Invoke-WebRequest -Uri http://localhost:5000 -UseBasicParsing -TimeoutSec 10).StatusCode",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Confirm E2E process state",
+			"type": "shell",
+			"command": "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -in @(20788,21116,22788,26036,26324) } | Select-Object ProcessId,Name",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Review CI workflow diff",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\cmd\\git.exe' --no-pager diff -- .github/workflows/ci.yml; & 'C:\\Program Files\\Git\\cmd\\git.exe' --no-pager diff --cached -- .github/workflows/ci.yml",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Validate CI helper scripts",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\bin\\bash.exe' -n .github/scripts/sample-resources.sh .github/scripts/report-peaks.sh; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; $sample = Join-Path $env:TEMP 'tcm-ci-metrics-check.csv'; \"100,256,1024`n102,512,1536`n\" | Set-Content -NoNewline $sample; & 'C:\\Program Files\\Git\\bin\\bash.exe' .github/scripts/report-peaks.sh $sample; $result=$LASTEXITCODE; Remove-Item $sample; exit $result",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Review refined CI diff",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\cmd\\git.exe' --no-pager diff -- .github/workflows/ci.yml",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check CI script syntax",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\bin\\bash.exe' -n .github/scripts/sample-resources.sh .github/scripts/report-peaks.sh; exit $LASTEXITCODE",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Exercise CI metrics summary",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\bin\\bash.exe' -c 'printf \"100,256,1024\\n102,512,1536\\n\" > /tmp/ci-metrics-check.csv; bash .github/scripts/report-peaks.sh /tmp/ci-metrics-check.csv; rm /tmp/ci-metrics-check.csv'",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify CI metrics calculation",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\bin\\bash.exe' -c 'printf \"%s\\n\" \"100,256,1024\" \"102,512,1536\" > /tmp/ci-metrics-check.csv; cat /tmp/ci-metrics-check.csv; bash .github/scripts/report-peaks.sh /tmp/ci-metrics-check.csv; rm /tmp/ci-metrics-check.csv'",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify CI script references",
+			"type": "shell",
+			"command": "@('.github\\scripts\\sample-resources.sh','.github\\scripts\\report-peaks.sh','.github\\scripts\\run-metrics.sh') | ForEach-Object { if (Test-Path $_) { \"OK $_\" } else { throw \"Missing $_\" } }",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Review final CI edits",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\cmd\\git.exe' --no-pager diff -- .github/workflows/ci.yml CI_ARCHITECTURE.md README.md",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check CI script baseline",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\cmd\\git.exe' status --short -- .github/workflows/ci.yml .github/scripts; & 'C:\\Program Files\\Git\\cmd\\git.exe' --no-pager diff -- .github/workflows/ci.yml .github/scripts",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check CI metrics script syntax",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\bin\\bash.exe' -n .github/scripts/ci-metrics.sh .github/scripts/sample-resources.sh .github/scripts/report-peaks.sh; exit $LASTEXITCODE",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check CI change summary",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\cmd\\git.exe' --no-pager diff --stat -- .github/workflows/ci.yml .github/scripts/ci-metrics.sh; & 'C:\\Program Files\\Git\\cmd\\git.exe' status --short -- .github/workflows/ci.yml .github/scripts",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Exercise CI metrics helper",
+			"type": "shell",
+			"command": "$testDir = Join-Path $env:TEMP ('ci-metrics-validation-' + [guid]::NewGuid().ToString('N')); $env:CI_METRICS_DIR = $testDir.Replace('\\','/'); $env:GITHUB_STEP_SUMMARY = ($env:CI_METRICS_DIR + '/summary.md'); & 'C:\\Program Files\\Git\\bin\\bash.exe' .github/scripts/ci-metrics.sh run smoke -- node --version; $testExit=$LASTEXITCODE; if ($testExit -eq 0) { & 'C:\\Program Files\\Git\\bin\\bash.exe' .github/scripts/ci-metrics.sh report; $testExit=$LASTEXITCODE }; if (Test-Path -LiteralPath $testDir) { Get-Content -LiteralPath (Join-Path $testDir 'summary.md'); Remove-Item -LiteralPath $testDir -Recurse -Force }; Remove-Item Env:\\CI_METRICS_DIR -ErrorAction SilentlyContinue; Remove-Item Env:\\GITHUB_STEP_SUMMARY -ErrorAction SilentlyContinue; exit $testExit",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Test CI summary reporting",
+			"type": "shell",
+			"command": "$testDir = Join-Path $env:TEMP ('ci-report-validation-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $testDir | Out-Null; Set-Content -Path (Join-Path $testDir 'smoke_dur.txt') -Value '2'; Set-Content -Path (Join-Path $testDir 'smoke_mem.txt') -Value '1024'; $env:CI_METRICS_DIR = $testDir.Replace('\\','/'); $env:GITHUB_STEP_SUMMARY = ($env:CI_METRICS_DIR + '/summary.md'); & 'C:\\Program Files\\Git\\bin\\bash.exe' .github/scripts/ci-metrics.sh report; $testExit=$LASTEXITCODE; if (Test-Path -LiteralPath (Join-Path $testDir 'summary.md')) { Get-Content -LiteralPath (Join-Path $testDir 'summary.md') }; if (Test-Path -LiteralPath $testDir) { Remove-Item -LiteralPath $testDir -Recurse -Force }; Remove-Item Env:\\CI_METRICS_DIR -ErrorAction SilentlyContinue; Remove-Item Env:\\GITHUB_STEP_SUMMARY -ErrorAction SilentlyContinue; exit $testExit",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Retest CI summary reporting",
+			"type": "shell",
+			"command": "$testDir = Join-Path $env:TEMP ('ci-report-validation-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $testDir | Out-Null; Set-Content -Path (Join-Path $testDir 'smoke_dur.txt') -Value '2'; Set-Content -Path (Join-Path $testDir 'smoke_mem.txt') -Value '1024'; $env:CI_METRICS_DIR = $testDir.Replace('\\','/'); $env:GITHUB_STEP_SUMMARY = ($env:CI_METRICS_DIR + '/summary.md'); & 'C:\\Program Files\\Git\\bin\\bash.exe' .github/scripts/ci-metrics.sh report; $testExit=$LASTEXITCODE; if (Test-Path -LiteralPath (Join-Path $testDir 'summary.md')) { Get-Content -LiteralPath (Join-Path $testDir 'summary.md') }; if (Test-Path -LiteralPath $testDir) { Remove-Item -LiteralPath $testDir -Recurse -Force }; Remove-Item Env:\\CI_METRICS_DIR -ErrorAction SilentlyContinue; Remove-Item Env:\\GITHUB_STEP_SUMMARY -ErrorAction SilentlyContinue; exit $testExit",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Final CI syntax validation",
+			"type": "shell",
+			"command": "& 'C:\\Program Files\\Git\\bin\\bash.exe' -n .github/scripts/ci-metrics.sh .github/scripts/sample-resources.sh .github/scripts/report-peaks.sh; exit $LASTEXITCODE",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify short workflow",
+			"type": "shell",
+			"command": "(Get-Content .github\\workflows\\ci.yml | Measure-Object -Line).Lines; & 'C:\\Program Files\\Git\\cmd\\git.exe' diff --check -- .github/workflows/ci.yml README.md CI_ARCHITECTURE.md; & 'C:\\Program Files\\Git\\cmd\\git.exe' status --short -- .github/workflows/ci.yml .github/scripts README.md CI_ARCHITECTURE.md",
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Generate root package-lock.json",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"install",
+				"--package-lock-only",
+				"--ignore-scripts",
+				"--no-audit",
+				"--no-fund"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Install package lock only",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"install",
+				"--package-lock-only",
+				"--ignore-scripts",
+				"--no-audit",
+				"--no-fund"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run unit tests",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"test:unit"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Inspect root package metadata",
+			"type": "shell",
+			"command": "npm pkg get scripts dependencies devDependencies",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "npm package lock only",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"cd /d C:\\Users\\pc\\Test_Case_Management\\backend && npm install --package-lock-only --ignore-scripts --no-audit --no-fund"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "npm package lock only absolute",
+			"type": "shell",
+			"command": "C:\\Windows\\System32\\cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"cd /d C:\\Users\\pc\\Test_Case_Management\\backend && npm install --package-lock-only --ignore-scripts --no-audit --no-fund"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install lockfile and run unit tests",
+			"type": "shell",
+			"command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund && npm run test:unit",
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Generate package lock",
+			"type": "shell",
+			"command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}
