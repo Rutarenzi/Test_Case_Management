@@ -134,6 +134,19 @@
 				"-e",
 				"const p=require(process.cwd()+\"/package.json\");const l=require(process.cwd()+\"/package-lock.json\");const r=l.packages[\"\"];let mc=[];for(const k of Object.keys(p.dependencies||{}))if(!r.dependencies||r.dependencies[k]!==p.dependencies[k])mc.push(k);for(const k of Object.keys(p.devDependencies||{}))if(!r.devDependencies||r.devDependencies[k]!==p.devDependencies[k])mc.push(k);console.log(JSON.stringify({dependencyCount:Object.keys(p.dependencies||{}).length,devDependencyCount:Object.keys(p.devDependencies||{}).length,totalDependencyCount:Object.keys(p.dependencies||{}).length+Object.keys(p.devDependencies||{}).length,lockConsistent:mc.length===0,mismatches:mc}))"
 			]
+		},
+		{
+			"label": "Regenerate npm lockfile",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"install",
+				"--package-lock-only",
+				"--ignore-scripts"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
 		}
 	]
 }
