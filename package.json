@@ -87,6 +87,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.61.0",
+    "@eslint/compat": "^2.0.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.0",
@@ -128,7 +129,6 @@
     "ts-node": "^10.9.2",
     "tsx": "^4.20.6",
     "typescript": "^5",
-    "vitest": "^4.0.15",
     "wait-on": "^9.0.3"
   }
 }
