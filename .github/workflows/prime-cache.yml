@@ -1,10 +1,15 @@
 name: Prime npm cache
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+
 jobs:
- prime:
- runs-on: ubuntu-latest
- steps:
- - uses: actions/checkout@v4
- - uses: actions/setup-node@v4
- with: { node-version: 20, cache: npm }
- - run: npm ci --prefer-offline --no-audit --no-fund
+  prime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
