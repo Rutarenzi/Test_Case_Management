@@ -40,7 +40,7 @@ Test Case Management System is a full-stack test management app with:
 
 ## Requirements
 
-- Node.js 18+ (CI uses Node 22)
+- Node.js 22.x
 - npm
 - Docker and Docker Compose (local MongoDB)
 
@@ -254,7 +254,7 @@ On push or pull request to `main` / `master`, GitHub Actions (`.github/workflows
 3. **Playwright E2E** — root `npm run test:e2e` (Chromium), reading from `tests/e2e/`
 4. **Frontend Production Build** — `npm run build`
 
-See [CI_ARCHITECTURE.md](CI_ARCHITECTURE.md) for the three `workflow_dispatch` benchmark workflows (`Candidate A`, `Candidate B`, `Candidate C`), [the Candidate B selection map](.github/test-selection-map.json), and local development guidance. Record raw benchmark runs in [docs/ci-measurements.md](docs/ci-measurements.md).
+See [CI_ARCHITECTURE.md](CI_ARCHITECTURE.md) for the three CI benchmark workflows (`Candidate A`, `Candidate B`, `Candidate C`), [the Candidate B selection map](.github/test-selection-map.json), and local development guidance. Record raw benchmark runs in [docs/ci-measurements.md](docs/ci-measurements.md).
 
 ## Frontend Overview
 
@@ -627,18 +627,18 @@ Full benchmark methodology, candidate designs, validation templates, and promoti
 
 ### 1. Workflow Restructuring
 - **Default sequential pipeline** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): Runs `Lint -> Type Check -> Unit Tests -> Integration Tests -> Playwright E2E -> Production Build` so fast static checks fail first before heavier database and browser stages.
-- **Three independent `workflow_dispatch` candidates** for 5-run benchmarking under identical runner conditions:
+- **Three CI candidates** for benchmarking under identical runner conditions (A and C are manual-dispatch; B also runs on pushes and pull requests):
   - **Candidate A** ([`.github/workflows/ci-candidate-a.yml`](.github/workflows/ci-candidate-a.yml)): 4-worker parallel unit tests with sequential integration/E2E on a shared `npm ci` cache.
-  - **Candidate B** ([`.github/workflows/ci-candidate-b.yml`](.github/workflows/ci-candidate-b.yml)): Path-based selective execution using [`.github/scripts/map-changes-to-tests.js`](.github/scripts/map-changes-to-tests.js) and [`.github/test-selection-map.json`](.github/test-selection-map.json), skipping unaffected installs and stages.
-  - **Candidate C** ([`.github/workflows/ci-candidate-c.yml`](.github/workflows/ci-candidate-c.yml)): Three sequential jobs (`Install + Lint + Type Check + Unit` → `Integration` → `Playwright E2E + Build`); each job installs its own dependencies.
+  - **Candidate B** ([`.github/workflows/ci-candidate-b.yml`](.github/workflows/ci-candidate-b.yml)): Selects affected test layers using [`.github/scripts/map-changes-to-tests.js`](.github/scripts/map-changes-to-tests.js) and [`.github/test-selection-map.json`](.github/test-selection-map.json), shares one dependency install, and runs lint/type-check/build only after tests pass.
+  - **Candidate C** ([`.github/workflows/ci-candidate-c.yml`](.github/workflows/ci-candidate-c.yml)): Runs unit checks first, then integration and Playwright E2E in parallel using a permission-preserving dependency archive, followed by a gated build.
 
 ### 2. Dependency Management Improvement
 - Root-lockfile npm caching via `actions/setup-node@v6` (`package-lock.json`) with `npm ci --no-audit --no-fund`.
 - Chromium-only Playwright installation (`npx playwright install --with-deps chromium`) to stay within GitHub Actions' 14 GB disk budget.
-- Conditional dependency installation in Candidate B (skips frontend/backend `npm ci` when no layer for that package is affected); Candidate C measures isolated jobs with per-job npm caching.
+- Candidate B skips unaffected test suites and shares one dependency archive; Candidate C runs integration and E2E concurrently using the dependency archive created by its unit job.
 
 ### 3. Execution Optimization
-- Parallel unit execution (`node --test --test-concurrency=4 --test-skip-pattern=live ../tests/unit/*.test.js`) in Candidates A and B.
+- Parallel unit execution (`node --test --test-concurrency=4 --test-skip-pattern=live ./tests/unit/*.test.js`) in Candidate A.
 - Selective layer skipping via [`.github/test-selection-map.json`](.github/test-selection-map.json) in Candidate B, with safe full-suite fallbacks on lockfile, workflow, or unmapped path edits.
 - CI uses `.github/scripts/sample-resources.sh`, `.github/scripts/report-peaks.sh`, and `.github/scripts/run-metrics.sh` for runner-resource and run-timing reports. The manually dispatched [`prime-cache.yml`](.github/workflows/prime-cache.yml) is not part of benchmark measurements.
 

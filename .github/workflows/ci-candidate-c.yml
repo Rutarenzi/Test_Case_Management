@@ -1,0 +1,93 @@
+name: CI Candidate C (Split Jobs + Artifacts)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  unit:
+    name: Job 1 - Install, Static Checks & Unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci 
+      - name: Lint & Typecheck
+        run: |
+          npm run lint:ci
+          npm run frontend:typecheck
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Upload node_modules artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: node-modules-bundle
+          path: node_modules
+          retention-days: 1
+
+  integration:
+    name: Job 2 - Integration Tests
+    needs: unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Download node_modules artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: node-modules-bundle
+          path: node_modules
+
+      - name: Integration tests
+        run: npm run test:integration
+
+  e2e:
+    name: Job 3 - E2E Tests
+    needs: integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Download node_modules artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: node-modules-bundle
+          path: node_modules
+
+      - name: E2E tests
+        timeout-minutes: 15
+        env:
+          AUTH_LOGIN_ATTEMPT_LIMIT_MAX_PER_EMAIL: "10000"
+          AUTH_LOGIN_ATTEMPT_LIMIT_MAX_PER_IP: "10000"
+        run: npm run test:e2e
+
+
+  build:
+    name: Job 4 - Production Build
+    needs: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Download node_modules artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: node-modules-bundle
+          path: node_modules
+
+      - name: Build
+        run: npm run build

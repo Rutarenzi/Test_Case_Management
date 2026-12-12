@@ -147,6 +147,34 @@
 			"isBackground": false,
 			"problemMatcher": [],
 			"group": "build"
+		},
+		{
+			"label": "Run change-selection unit test",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"--require",
+				"./tests/helpers/module-paths.cjs",
+				"--test",
+				"--test-skip-pattern=live",
+				"./tests/unit/ci-change-selection.test.js"
+			],
+			"isBackground": false,
+			"group": "test"
+		},
+		{
+			"label": "Verify shortened change mapper",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"--require",
+				"./tests/helpers/module-paths.cjs",
+				"--test",
+				"--test-skip-pattern=live",
+				"./tests/unit/ci-change-selection.test.js"
+			],
+			"isBackground": false,
+			"group": "test"
 		}
 	]
 }

@@ -8,9 +8,13 @@
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "engines": {
+    "node": ">=22 <23"
+  },
   "scripts": {
     "start": "node backend/index.js",
     "dev": "cd frontendnext && npx next dev --webpack",
+     "test:unit:parallel": "node --require ./tests/helpers/module-paths.cjs --test --test-concurrency=4 --test-skip-pattern=live ./tests/unit/*.test.js",
     "dev:turbo": "cd frontendnext && npx next dev",
     "build": "cd frontendnext && npx next build",
     "seed:admin": "node backend/src/runSeedAdmin.js",

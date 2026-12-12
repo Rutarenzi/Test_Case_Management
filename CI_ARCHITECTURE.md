@@ -1,31 +1,25 @@
+
+
+
+
 # CI Architecture
-
-## 1. Baseline (`.github/workflows/ci.yml`)
-`ubuntu-latest` (`7 GB` RAM / `14 GB` disk, Node `22`): `Lint -> Type Check -> Unit (~2m) -> Integration (~4m) -> E2E (~6m) -> Build`.
-- **5-run baseline mean:** _TBD_ (time, peak RSS, disk, 0% flakes target).
-
-## 2. Candidates
-- **Candidate A (`ci-candidate-a.yml`):** Single runner, shared `npm ci` + lockfile cache, 4-worker unit (`--test-concurrency=4`), sequential Integration + E2E.
-- **Candidate B (`ci-candidate-b.yml`):** Path-based selective execution via `.github/scripts/map-changes-to-tests.js` and `.github/test-selection-map.json`; skips unaffected installs and layers (full run on lockfile/workflow changes).
-- **Candidate C (`ci-candidate-c.yml`):** 3 split jobs (`Install+Unit` -> `Integration` -> `E2E+Build`); each runner installs dependencies independently and reports per-job metrics.
-- All three candidates call `scripts/ci-stages.sh` directly. Workflow files retain checkout, Node/cache setup, job dependencies, and a short script invocation.
-- **Cache priming (`prime-cache.yml`):** Manual npm cache warm-up, excluded from candidate measurements.
-- Tests are organized at the repository root: `tests/unit/`, `tests/integration/`, and `tests/e2e/`. Root npm scripts delegate to the backend and frontend package runners.
-
-## 3. Metrics
-`sample-resources.sh` collects runner memory/disk samples, and `report-peaks.sh` reports their peaks. `run-metrics.sh <run-id>` prints GitHub Actions run and step timings. The workflow invokes these scripts directly; raw observations belong in `docs/ci-measurements.md`.
-- **Baseline:** `.github/workflows/ci.yml` publishes resource peaks and run timings.
-- **Run-level step timings:** `bash .github/scripts/run-metrics.sh <run-id>`.
-
-## 4. Selection Criteria (5 Runs Each on GitHub UI)
-Compare against baseline on:
-1. **>= 20% faster** total runtime
-2. **< 3 min** feedback latency
-3. **0% flakes** across 5 runs
-4. **Within limits** (`< 7 GB` RAM, `< 14 GB` disk)
-
-**Promotion:** Update `.github/workflows/ci.yml` to the winning architecture, retaining its `push`/`pull_request` triggers on `main`/`master`. Candidate workflows remain `workflow_dispatch` only.
-
-## 5. Local Dev (No MongoDB Required)
-- **Fast check:** `npm run lint:ci && npm run test:unit` from the repository root.
-- **Full suite:** `npm run test:unit && npm run test:integration && npm run test:e2e` from the repository root, followed by `npm run build`.
+## Context and constraints
+This project uses GitHub Actions on `ubuntu-latest` with Node 22 for lint, type-check, unit, integration, E2E, and build checks.
+## Baseline measurements
+Five successful baseline runs took 143, 149, 177, 188, and 194 seconds; median: 177s.
+Median peak RAM was 3,275 MB; median disk growth was 2,754 MB (maximums: 3,372 MB and 2,755 MB).
+Median stage times: install 15s, lint/type-check 15s, unit 6s, integration 44s, E2E 51s, build 11s.
+All five baseline runs succeeded; test counts and individual retry counts were not recorded.
+## Candidate architectures and comparison
+A: Cached install and 4-worker unit tests; candidate timing, cache-hit, and resource results are not recorded.
+B: Changed-file mapping selects test jobs; this is the selected design, but candidate measurements and false-negative probe results are pending.
+C: Separate unit, integration, E2E, and build jobs transfer `node_modules`; artifact size and timing results are not recorded.
+One reported Candidate C E2E run timed out waiting for Playwright's `webServer`; no five-run candidate comparison exists.
+## Decision, trade-offs, and risks
+Candidate B is selected by design choice, not as a measured performance winner; incorrect mappings could skip relevant tests.
+Keep full-suite fallbacks for workflow/configuration and unmapped changes, and maintain mapper tests.
+Acceptance remains unverified: target >=20% faster, <3-minute feedback, zero flakes over five runs, <7 GB RAM, and <14 GB disk.
+## Running and maintenance
+Locally run `npm run lint:ci`, `npm run test:unit`, `npm run test:integration`, `npm run test:e2e`, and `npm run build`.
+Trigger Candidate B by push/PR or manual dispatch; inspect Actions job logs to investigate failures.
+Update the selection map with its tests; roll back by restoring the full-suite workflow as the default.
