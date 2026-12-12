@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, master]
   pull_request:
@@ -8,7 +9,7 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   actions: read
@@ -36,6 +37,14 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
+
+      - name: Runner facts
+        run: nproc; free -m; df -h /; node -v; npm -v;
+      - name: Start resource sampler
+        run: nohup bash .github/scripts/sample-resources.sh /tmp/res.csv >/dev/null 2>&1 & 
+      - name: Report peak resources
+        if: always()
+        run: bash .github/scripts/report-peaks.sh /tmp/res.csv | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Start resource sampling
         run: |
