@@ -1,0 +1,100 @@
+]633;E;for r in $(cat runs-baseline.txt)\x3b do bash scripts/run-metrics.sh "$r"\x3b done > docs/baseline-raw.tsv;c1c5c84a-bbec-4c74-bac1-74b0bfa0ebc0]633;Crun=49104596653 total_s=177 conclusion=success
+Lint, test, and build	Set up job	success	1
+Lint, test, and build	Run actions/checkout@v6	success	1
+Lint, test, and build	Run actions/setup-node@v6	success	1
+Lint, test, and build	Runner facts	success	0
+Lint, test, and build	Start resource sampling	success	0
+Lint, test, and build	Install dependencies	success	15
+Lint, test, and build	Lint	success	10
+Lint, test, and build	Type check	success	5
+Lint, test, and build	Unit tests	success	6
+Lint, test, and build	Integration tests	success	44
+Lint, test, and build	Install Playwright Chromium	success	24
+Lint, test, and build	E2E tests	success	51
+Lint, test, and build	Production build	success	11
+Lint, test, and build	Publish resource and timing reports	success	0
+Lint, test, and build	Post Run actions/setup-node@v6	success	0
+Lint, test, and build	Post Run actions/checkout@v6	success	1
+Lint, test, and build	Complete job	success	0
+e2e_s=51 build_s=11 peak_ram_mb=3305 peak_disk_delta_mb=2754
+time_to_first_failure_s=none
+run=49104587819 total_s=188 conclusion=success
+Lint, test, and build	Set up job	success	1
+Lint, test, and build	Run actions/checkout@v6	success	1
+Lint, test, and build	Run actions/setup-node@v6	success	1
+Lint, test, and build	Runner facts	success	0
+Lint, test, and build	Start resource sampling	success	0
+Lint, test, and build	Install dependencies	success	15
+Lint, test, and build	Lint	success	11
+Lint, test, and build	Type check	success	6
+Lint, test, and build	Unit tests	success	7
+Lint, test, and build	Integration tests	success	50
+Lint, test, and build	Install Playwright Chromium	success	17
+Lint, test, and build	E2E tests	success	59
+Lint, test, and build	Production build	success	12
+Lint, test, and build	Publish resource and timing reports	success	0
+Lint, test, and build	Post Run actions/setup-node@v6	success	0
+Lint, test, and build	Post Run actions/checkout@v6	success	0
+Lint, test, and build	Complete job	success	0
+e2e_s=59 build_s=12 peak_ram_mb=3210 peak_disk_delta_mb=2755
+time_to_first_failure_s=none
+run=49104578732 total_s=149 conclusion=success
+Lint, test, and build	Set up job	success	0
+Lint, test, and build	Run actions/checkout@v6	success	1
+Lint, test, and build	Run actions/setup-node@v6	success	0
+Lint, test, and build	Runner facts	success	0
+Lint, test, and build	Start resource sampling	success	0
+Lint, test, and build	Install dependencies	success	12
+Lint, test, and build	Lint	success	8
+Lint, test, and build	Type check	success	5
+Lint, test, and build	Unit tests	success	5
+Lint, test, and build	Integration tests	success	37
+Lint, test, and build	Install Playwright Chromium	success	22
+Lint, test, and build	E2E tests	success	43
+Lint, test, and build	Production build	success	9
+Lint, test, and build	Publish resource and timing reports	success	0
+Lint, test, and build	Post Run actions/setup-node@v6	success	1
+Lint, test, and build	Post Run actions/checkout@v6	success	0
+Lint, test, and build	Complete job	success	0
+e2e_s=43 build_s=9 peak_ram_mb=3211 peak_disk_delta_mb=2754
+time_to_first_failure_s=none
+run=49104568887 total_s=194 conclusion=success
+Lint, test, and build	Set up job	success	1
+Lint, test, and build	Run actions/checkout@v6	success	1
+Lint, test, and build	Run actions/setup-node@v6	success	1
+Lint, test, and build	Runner facts	success	0
+Lint, test, and build	Start resource sampling	success	0
+Lint, test, and build	Install dependencies	success	17
+Lint, test, and build	Lint	success	10
+Lint, test, and build	Type check	success	6
+Lint, test, and build	Unit tests	success	8
+Lint, test, and build	Integration tests	success	53
+Lint, test, and build	Install Playwright Chromium	success	16
+Lint, test, and build	E2E tests	success	62
+Lint, test, and build	Production build	success	13
+Lint, test, and build	Publish resource and timing reports	success	0
+Lint, test, and build	Post Run actions/setup-node@v6	success	0
+Lint, test, and build	Post Run actions/checkout@v6	success	1
+Lint, test, and build	Complete job	success	0
+e2e_s=62 build_s=13 peak_ram_mb=3372 peak_disk_delta_mb=2754
+time_to_first_failure_s=none
+run=49104558866 total_s=143 conclusion=success
+Lint, test, and build	Set up job	success	1
+Lint, test, and build	Run actions/checkout@v6	success	1
+Lint, test, and build	Run actions/setup-node@v6	success	0
+Lint, test, and build	Runner facts	success	0
+Lint, test, and build	Start resource sampling	success	0
+Lint, test, and build	Install dependencies	success	11
+Lint, test, and build	Lint	success	8
+Lint, test, and build	Type check	success	5
+Lint, test, and build	Unit tests	success	5
+Lint, test, and build	Integration tests	success	40
+Lint, test, and build	Install Playwright Chromium	success	13
+Lint, test, and build	E2E tests	success	43
+Lint, test, and build	Production build	success	10
+Lint, test, and build	Publish resource and timing reports	success	0
+Lint, test, and build	Post Run actions/setup-node@v6	success	0
+Lint, test, and build	Post Run actions/checkout@v6	success	0
+Lint, test, and build	Complete job	success	0
+e2e_s=43 build_s=10 peak_ram_mb=3275 peak_disk_delta_mb=2755
+time_to_first_failure_s=none
