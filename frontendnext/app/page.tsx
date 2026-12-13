@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/theme/ThemeProvider";
 import { apiRequest } from "@/lib/api";
 
 function getWorkspaceHome(role?: string) {
-  return role === "employee" ? "/workspace/employee/my-test-plans" : "/workspace/admin/dashboard";
+  return role === "employee" ? "/workspace/employee/my-test-plan" : "/workspace/admin/dashboar";
 }
 
 export default function Home() {
